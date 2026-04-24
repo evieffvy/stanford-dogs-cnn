@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+dog_breed_data/
+*.pth
+train/
+test/
+sample_images/
+display_samples/
+data/

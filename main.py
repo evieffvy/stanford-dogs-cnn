@@ -204,21 +204,17 @@ print(f"  Train batches: {len(train_loader)}")
 print(f"  Validation batches: {len(valid_loader)}")
 print(f"  Test batches: {len(test_loader)}")
 
-# ==================== 7. BUILD CNN MODEL (ตามตัวอย่างใน PDF) ====================
+# ==================== 7. BUILD CNN MODEL ====================
 print("\n" + "=" * 60)
 print("STEP 4: Building CNN Model (ResNet34 with Fine-tuning)")
 print("=" * 60)
 
 
 def get_net(device, num_classes=120):
-    """
-    สร้าง model ตามตัวอย่างใน PDF หน้า 2
-    ใช้ ResNet34 pretrained และเพิ่ม fully connected layers
-    """
-    # โหลด ResNet34 pretrained
+    """Load pretrained ResNet34 and replace the final FC layer for fine-tuning."""
     finetune_net = torchvision.models.resnet34(weights=ResNet34_Weights.DEFAULT)
 
-    # แก้ไข output layer สำหรับ 120 classes
+    # Replace final FC layer for target number of classes
     num_features = finetune_net.fc.in_features
     finetune_net.fc = nn.Sequential(
         nn.Linear(num_features, 256),
@@ -227,12 +223,11 @@ def get_net(device, num_classes=120):
         nn.Linear(256, num_classes)
     )
 
-    # ย้าย model ไปยัง device
     finetune_net = finetune_net.to(device)
 
-    # Freeze convolution layers (optional)
+    # Unfreeze all layers for full fine-tuning
     for param in finetune_net.parameters():
-        param.requires_grad = True  # ปลดทั้งหมดให้ train ได้
+        param.requires_grad = True
 
     print(f"Model created: ResNet34 with {num_classes} output classes")
     print(f"Total parameters: {sum(p.numel() for p in finetune_net.parameters()):,}")
@@ -253,15 +248,12 @@ print("=" * 60)
 def train_model(model, train_loader, valid_loader, epochs=NUM_EPOCHS):
     criterion = nn.CrossEntropyLoss()
 
-    # ใช้ SGD optimizer ตามตัวอย่างใน PDF
     optimizer = optim.SGD(model.parameters(), lr=LEARNING_RATE, momentum=MOMENTUM)
-
-    # หรือใช้ Adam ตามตัวเลือกใน PDF
-    # optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    # Alternative: optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
     scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=5, gamma=0.1)
 
-    # สำหรับบันทึก history
+    # Record training metrics per epoch
     history = {
         'train_loss': [],
         'train_acc': [],
@@ -411,7 +403,7 @@ def evaluate_model(model, test_loader):
     test_correct = 0
     test_total = 0
 
-    # สำหรับเก็บตัวอย่างที่ทำนายผิด
+    # Collect misclassified examples for visualization
     incorrect_examples = []
 
     with torch.no_grad():
@@ -423,7 +415,6 @@ def evaluate_model(model, test_loader):
             test_total += labels.size(0)
             test_correct += predicted.eq(labels).sum().item()
 
-            # เก็บตัวอย่างที่ทำนายผิด
             incorrect_mask = predicted != labels
             if incorrect_mask.any():
                 incorrect_indices = torch.where(incorrect_mask)[0]
@@ -455,7 +446,6 @@ print("=" * 60)
 def visualize_predictions(model, test_loader, num_images=5):
     model.eval()
 
-    # เก็บตัวอย่างสำหรับ visualization
     sample_images = []
     sample_preds = []
     sample_labels = []
@@ -466,7 +456,6 @@ def visualize_predictions(model, test_loader, num_images=5):
             outputs = model(inputs)
             _, predicted = outputs.max(1)
 
-            # เก็บบางตัวอย่าง
             for i in range(min(num_images, len(inputs))):
                 sample_images.append(inputs[i].cpu())
                 sample_preds.append(predicted[i].cpu().item())
@@ -475,7 +464,6 @@ def visualize_predictions(model, test_loader, num_images=5):
             if len(sample_images) >= num_images:
                 break
 
-    # สร้าง visualization
     fig, axes = plt.subplots(1, num_images, figsize=(15, 3))
     if num_images == 1:
         axes = [axes]
@@ -500,7 +488,6 @@ def visualize_predictions(model, test_loader, num_images=5):
             true_class = test_dataset.classes[sample_labels[i]] if hasattr(test_dataset,
                                                                            'classes') else f"Class {sample_labels[i]}"
 
-            # ตั้งสีตามความถูกต้อง
             color = 'green' if sample_preds[i] == sample_labels[i] else 'red'
 
             axes[i].set_title(f"Pred: {pred_class}\nTrue: {true_class}",
@@ -512,7 +499,7 @@ def visualize_predictions(model, test_loader, num_images=5):
     plt.close()
     print(f"Sample predictions saved as 'sample_predictions.png'")
 
-    # แสดงตัวอย่างที่ทำนายผิด
+    # Visualize misclassified examples
     if incorrect_examples and len(incorrect_examples) > 0:
         print(f"\nVisualizing incorrect predictions...")
         num_incorrect = min(3, len(incorrect_examples))
@@ -657,7 +644,7 @@ print("  4. Read the full report in 'experiment_summary.txt'")
 
 # ==================== 14. BONUS: PREDICTION FUNCTION ====================
 def predict_single_image(image_path, model, classes, device):
-    """ทำนายภาพเดียว"""
+    """Run inference on a single image and print top-3 breed predictions."""
     model.eval()
 
     # Load and preprocess image
@@ -686,7 +673,7 @@ def predict_single_image(image_path, model, classes, device):
         print(f"Error processing image: {e}")
 
 
-# ทดสอบ predict ถ้ามีภาพตัวอย่าง
+# Test prediction on a sample image if available
 sample_dir = os.path.join(BASE_DIR, 'sample_images')
 if os.path.exists(sample_dir) and len(os.listdir(sample_dir)) > 0:
     sample_image = os.path.join(sample_dir, os.listdir(sample_dir)[0])
